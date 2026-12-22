@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FakeContacts</title><style>
+:root{--bg:#0f1420;--card:#1a2130;--fg:#e8edf7;--mut:#93a1bd;--acc:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font-family:system-ui,Segoe UI,Roboto,sans-serif;padding:18px}
+.wrap{max-width:860px;margin:auto}h1{font-size:22px;margin:0 0 6px}
+.v{font-size:12px;color:var(--mut)}
+.warn{background:#2a2013;border:1px solid #5c4520;color:#ffd79a;padding:10px;
+border-radius:10px;font-size:13px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+gap:12px;margin:16px 0}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:6px}
+select,input{background:var(--card);color:var(--fg);border:1px solid #2c3548;
+border-radius:10px;padding:10px;font-size:14px;font-family:inherit}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+button{background:var(--card);color:var(--fg);border:1px solid #2c3548;
+border-radius:10px;padding:12px 18px;font-size:14px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#04121f;
+font-weight:bold}
+pre{background:#0b0f18;border:1px solid #2c3548;border-radius:10px;padding:12px;
+overflow:auto;font-size:13px;min-height:60px}
+#msg{color:var(--acc);font-size:13px;margin-top:8px}.hidden{display:none}
+</style></head><body><div class="wrap">
+<h1>FakeContacts <span class="v">v__VER__ - local</span></h1>
+<p class="warn">Synthetic test data. Numbers are random and may match real
+subscribers - do not call or message them. Nothing is added to your phone
+contacts.</p>
+<div class="grid">
+<label>Country<select id="country"></select></label>
+<label>Operator<select id="op"></select></label>
+<label>Name theme<select id="theme"></select></label>
+<label>Gender<select id="gender"><option value="any">Random</option>
+<option value="m">Male</option><option value="f">Female</option></select></label>
+<label>Count<input id="count" type="number" value="50" min="1" max="10000"></label>
+<label>Format<select id="fmt"><option value="vcf">VCF</option>
+<option value="txt">TXT</option><option value="csv">CSV</option>
+<option value="json">JSON</option></select></label>
+<label>Mode<select id="mode"><option value="random">Random</option>
+<option value="range">Range</option></select></label>
+</div>
+<div id="rangeBox" class="grid hidden">
+<label>Start (without prefix)<input id="rstart"></label>
+<label>End<input id="rend"></label></div>
+<div class="btns"><button id="preview">Preview</button>
+<button id="dl" class="primary">Generate &amp; Download</button></div>
+<pre id="out"></pre><div id="msg"></div></div>
+<script>
+const $=i=>document.getElementById(i);let META=null;
+function fill(el,items){el.innerHTML=items.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}
+async function boot(){META=await (await fetch('/api/meta')).json();
+fill($('country'),META.countries.map(c=>[c.code,`${c.flag} ${c.name} (+${c.cc})`]));
+fill($('theme'),[['real','Real names']].concat(META.themes.map(t=>[t.key,`${t.emoji} ${t.label}`]))
+.concat([['mixed','Mixed']]));ops();}
+function ops(){const c=META.countries.find(x=>x.code===$('country').value);
+fill($('op'),[['all','All operators']].concat(c.groups.map(g=>[g[0],g[1]])));}
+$('country').onchange=ops;
+$('mode').onchange=()=>$('rangeBox').classList.toggle('hidden',$('mode').value!=='range');
+function params(){return{country:$('country').value,operator:$('op').value,
+theme:$('theme').value,gender:$('gender').value,count:+$('count').value,
+format:$('fmt').value,mode:$('mode').value,start:$('rstart').value,end:$('rend').value};}
+async function post(u){return fetch(u,{method:'POST',
+headers:{'Content-Type':'application/json'},body:JSON.stringify(params())});}
+$('preview').onclick=async()=>{const j=await (await post('/api/preview')).json();
+$('out').textContent=j.ok?j.sample.join('\n'):'! '+j.error;};
+$('dl').onclick=async()=>{$('msg').textContent='Working...';
+const r=await post('/api/generate');
+if(!r.ok){let e='error';try{e=(await r.json()).error}catch(x){}
+$('msg').textContent='! '+e;return;}
+const b=await r.blob();const cd=r.headers.get('Content-Disposition')||'';
+const m=/filename="?([^"]+)"?/.exec(cd);const a=document.createElement('a');
+a.href=URL.createObjectURL(b);a.download=m?m[1]:'contacts.vcf';a.click();
+URL.revokeObjectURL(a.href);$('msg').textContent='File downloaded';};
+boot();
+</script></body></html>
